@@ -6,6 +6,7 @@
     <meta name="color-scheme" content="dark">
     <title>Mi Portal - World Gym Mexico</title>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         :root {
             --bg-main: #09090b;
@@ -28,32 +29,67 @@
             color: var(--text-main);
             font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
             min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
+            padding: 28px 18px 48px;
         }
 
-        .container { width: 100%; max-width: 460px; }
+        .container { width: 100%; max-width: 920px; margin: 0 auto; }
+        .container-sm { max-width: 460px; margin: 60px auto 0; }
 
-        .header-title { text-align: center; margin-bottom: 24px; }
-        .header-title h2 { font-size: 1.9rem; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; }
+        .header-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 14px;
+            margin-bottom: 24px;
+        }
+
+        .header-title h2 { font-size: 1.8rem; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; }
         .header-title h2 span { color: var(--red); }
-        .header-title p { color: var(--text-muted); font-size: 0.82rem; letter-spacing: 2px; text-transform: uppercase; margin-top: 4px; }
+        .header-title p { color: var(--text-muted); font-size: 0.8rem; letter-spacing: 2px; text-transform: uppercase; margin-top: 4px; }
 
         .card {
             background: var(--bg-card);
-            border: 1px solid rgba(255, 0, 60, 0.35);
+            border: 1px solid rgba(255, 0, 60, 0.30);
             border-radius: 16px;
-            padding: 32px 28px;
-            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+            padding: 26px 24px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+            margin-bottom: 20px;
         }
 
-        .form-group { margin-bottom: 18px; }
+        .card-title {
+            font-size: 0.95rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            color: var(--text-main);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .card-title span.accent { color: var(--red); }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 780px) {
+            .grid-2 { grid-template-columns: 1fr; }
+        }
+
+        .form-group { margin-bottom: 14px; }
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
 
         label {
             display: block;
-            font-size: 0.78rem;
+            font-size: 0.74rem;
             font-weight: 600;
             text-transform: uppercase;
             letter-spacing: 0.8px;
@@ -63,12 +99,12 @@
 
         input {
             width: 100%;
-            padding: 12px 14px;
+            padding: 11px 13px;
             background: var(--bg-input);
             border: 1px solid var(--border);
             border-radius: 8px;
             color: var(--text-main);
-            font-size: 0.95rem;
+            font-size: 0.92rem;
             outline: none;
             -webkit-appearance: none;
             appearance: none;
@@ -80,11 +116,11 @@
         }
 
         .btn {
-            display: block;
+            display: inline-block;
             width: 100%;
-            padding: 13px;
+            padding: 12px 16px;
             border-radius: 8px;
-            font-size: 0.92rem;
+            font-size: 0.86rem;
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 1px;
@@ -93,6 +129,8 @@
             cursor: pointer;
             transition: all 0.2s ease;
         }
+
+        .btn-auto { width: auto; padding: 10px 18px; }
 
         .btn-red {
             background: var(--red);
@@ -109,39 +147,54 @@
         }
         .btn-outline-red:hover { background: var(--red); color: #fff; }
 
-        .dash { text-align: center; }
-        .dash h4 { font-size: 1.4rem; margin-bottom: 6px; }
-        .plan-tag { color: var(--text-muted); font-size: 0.9rem; margin-bottom: 24px; }
+        .btn-mini {
+            background: var(--bg-input);
+            color: var(--text-muted);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 5px 10px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .btn-mini:hover { border-color: var(--red); color: #fff; }
+        .btn-mini-ok:hover { border-color: var(--green); color: var(--green); }
+
+        .dash-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-bottom: 18px;
+        }
+        .dash-top h4 { font-size: 1.45rem; }
+        .plan-tag { color: var(--text-muted); font-size: 0.88rem; margin-top: 3px; }
         .plan-tag span { color: var(--red); font-weight: 700; }
 
         .status-box {
             background: var(--bg-input);
             border: 1px solid var(--border);
             border-radius: 12px;
-            padding: 22px 18px;
-            margin-bottom: 24px;
+            padding: 20px;
         }
-        .status-label { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px; }
-        .status-val { font-size: 1.9rem; font-weight: 800; }
+        .status-label { font-size: 0.75rem; color: var(--text-muted); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 6px; }
+        .status-val { font-size: 1.8rem; font-weight: 800; }
         .val-vip { color: var(--amber); }
         .val-ok { color: var(--green); }
         .val-danger { color: var(--red); }
-        .warn-msg { color: #fb7185; font-size: 0.82rem; margin-top: 8px; }
+        .warn-msg { color: #fb7185; font-size: 0.82rem; margin-top: 6px; }
 
-        /* BARRA DE PROGRESO */
         .progress-track {
             width: 100%;
             height: 10px;
             background: #272732;
             border-radius: 999px;
             overflow: hidden;
-            margin-top: 16px;
+            margin-top: 14px;
         }
-        .progress-fill {
-            height: 100%;
-            border-radius: 999px;
-            transition: width 0.5s ease;
-        }
+        .progress-fill { height: 100%; border-radius: 999px; transition: width 0.5s ease; }
         .fill-vip { background: linear-gradient(90deg, #f59e0b, #fde047); }
         .fill-ok { background: linear-gradient(90deg, #10b981, #34d399); }
         .fill-warn { background: linear-gradient(90deg, #f97316, #fbbf24); }
@@ -154,74 +207,315 @@
             color: var(--text-muted);
             margin-top: 6px;
         }
+
+        /* KPIs de peso */
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+        .stat-pill {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px 10px;
+            text-align: center;
+        }
+        .stat-pill .lbl { font-size: 0.68rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.8px; }
+        .stat-pill .val { font-size: 1.15rem; font-weight: 800; margin-top: 4px; color: var(--text-main); }
+
+        .chart-wrap {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px;
+            margin-bottom: 16px;
+            height: 220px;
+        }
+
+        .list-box {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-height: 280px;
+            overflow-y: auto;
+            margin-top: 14px;
+        }
+
+        .list-item {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+        .list-item.done {
+            opacity: 0.65;
+            border-color: rgba(52, 211, 153, 0.35);
+        }
+        .list-item.done .item-title { text-decoration: line-through; color: var(--green); }
+
+        .item-title { font-size: 0.92rem; font-weight: 700; color: var(--text-main); }
+        .item-sub { font-size: 0.78rem; color: var(--text-muted); margin-top: 3px; }
+        .item-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+        .empty-msg {
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            padding: 18px 10px;
+            background: var(--bg-input);
+            border: 1px dashed var(--border);
+            border-radius: 10px;
+        }
     </style>
 </head>
 <body>
 
-<div class="container">
-    <div class="header-title">
+{% if vista == 'login' %}
+<div class="container container-sm">
+    <div class="header-title" style="text-align:center; margin-bottom:24px;">
         <h2>🏋️ WORLD <span>GYM</span></h2>
         <p>Portal de Socios</p>
     </div>
-
     <div class="card">
-        {% if vista == 'login' %}
-            <form action="/login_cliente" method="POST">
-                <div class="form-group">
-                    <label>Correo Electrónico</label>
-                    <input type="email" name="email" required>
-                </div>
-                <div class="form-group">
-                    <label>Código de Acceso</label>
-                    <input type="text" name="codigo" placeholder="EJ: TIGER-MEN" style="text-transform: uppercase;" required>
-                </div>
-                <button type="submit" class="btn btn-red">Consultar Membresía</button>
-            </form>
-        {% elif vista == 'dashboard' %}
-            {% set total_dias = 365 if datos.membresia == 'Anual' else (90 if datos.membresia == 'Trimestral' else 30) %}
-            {% if datos.membresia == 'VIP' %}
-                {% set pct = 100 %}
-                {% set bar_class = 'fill-vip' %}
-            {% elif datos.dias <= 0 %}
-                {% set pct = 0 %}
-                {% set bar_class = 'fill-danger' %}
-            {% else %}
-                {% set raw_pct = ((datos.dias / total_dias) * 100) | round | int %}
-                {% set pct = 100 if raw_pct > 100 else (0 if raw_pct < 0 else raw_pct) %}
-                {% set bar_class = 'fill-danger' if datos.dias <= 5 else ('fill-warn' if pct <= 35 else 'fill-ok') %}
-            {% endif %}
-
-            <div class="dash">
-                <h4>{{ datos.nombre }}</h4>
-                <div class="plan-tag">PLAN: <span>{{ datos.membresia }}</span></div>
-
-                <div class="status-box">
-                    <div class="status-label">Estatus de Acceso</div>
-                    {% if datos.membresia == 'VIP' %}
-                        <div class="status-val val-vip">👑 ILIMITADO</div>
-                    {% elif datos.dias <= 0 %}
-                        <div class="status-val val-danger">⛔ VENCIDA</div>
-                    {% elif datos.dias <= 5 %}
-                        <div class="status-val val-danger">⏳ {{ datos.dias }} DÍAS</div>
-                        <div class="warn-msg">Renueva pronto para evitar recargos</div>
-                    {% else %}
-                        <div class="status-val val-ok">✅ {{ datos.dias }} DÍAS</div>
-                    {% endif %}
-
-                    <div class="progress-track">
-                        <div class="progress-fill {{ bar_class }}" style="width: {{ pct }}%;"></div>
-                    </div>
-                    <div class="progress-meta">
-                        <span>Vigencia restante</span>
-                        <span>{{ 'Ilimitada' if datos.membresia == 'VIP' else (pct ~ '%') }}</span>
-                    </div>
-                </div>
-
-                <a href="/logout" class="btn btn-outline-red">Cerrar Sesión</a>
+        <form action="/login_cliente" method="POST">
+            <div class="form-group">
+                <label>Correo Electrónico</label>
+                <input type="email" name="email" required>
             </div>
-        {% endif %}
+            <div class="form-group">
+                <label>Código de Acceso</label>
+                <input type="text" name="codigo" placeholder="EJ: TIGER-MEN" style="text-transform: uppercase;" required>
+            </div>
+            <button type="submit" class="btn btn-red">Consultar Membresía</button>
+        </form>
     </div>
 </div>
+{% elif vista == 'dashboard' %}
+    {% set total_dias = 365 if datos.membresia == 'Anual' else (90 if datos.membresia == 'Trimestral' else 30) %}
+    {% if datos.membresia == 'VIP' %}
+        {% set pct = 100 %}
+        {% set bar_class = 'fill-vip' %}
+    {% elif datos.dias <= 0 %}
+        {% set pct = 0 %}
+        {% set bar_class = 'fill-danger' %}
+    {% else %}
+        {% set raw_pct = ((datos.dias / total_dias) * 100) | round | int %}
+        {% set pct = 100 if raw_pct > 100 else (0 if raw_pct < 0 else raw_pct) %}
+        {% set bar_class = 'fill-danger' if datos.dias <= 5 else ('fill-warn' if pct <= 35 else 'fill-ok') %}
+    {% endif %}
+
+<div class="container">
+    <div class="header-bar">
+        <div class="header-title">
+            <h2>🏋️ WORLD <span>GYM</span></h2>
+            <p>Portal de Socios · Progreso Personal</p>
+        </div>
+        <a href="/logout" class="btn btn-outline-red btn-auto">Cerrar Sesión</a>
+    </div>
+
+    <!-- TARJETA 1: MEMBRESÍA -->
+    <div class="card">
+        <div class="dash-top">
+            <div>
+                <h4>{{ datos.nombre }}</h4>
+                <div class="plan-tag">PLAN ACTUAL: <span>{{ datos.membresia }}</span></div>
+            </div>
+            <div style="text-align:right;">
+                {% if datos.membresia == 'VIP' %}
+                    <div class="status-val val-vip">👑 ILIMITADO</div>
+                {% elif datos.dias <= 0 %}
+                    <div class="status-val val-danger">⛔ VENCIDA</div>
+                {% elif datos.dias <= 5 %}
+                    <div class="status-val val-danger">⏳ {{ datos.dias }} DÍAS</div>
+                {% else %}
+                    <div class="status-val val-ok">✅ {{ datos.dias }} DÍAS</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="status-box">
+            <div class="status-label">Vigencia de Membresía</div>
+            {% if datos.dias <= 5 and datos.dias > 0 and datos.membresia != 'VIP' %}
+                <div class="warn-msg">Renueva pronto en recepción para evitar interrupciones en tu entrenamiento.</div>
+            {% endif %}
+            <div class="progress-track">
+                <div class="progress-fill {{ bar_class }}" style="width: {{ pct }}%;"></div>
+            </div>
+            <div class="progress-meta">
+                <span>Tiempo restante</span>
+                <span>{{ 'Ilimitada' if datos.membresia == 'VIP' else (pct ~ '%') }}</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- GRID: PESO + METAS -->
+    <div class="grid-2">
+        <!-- COLUMNA IZQUIERDA: BITÁCORA DE PESO -->
+        <div class="card">
+            <div class="card-title"><span class="accent">⚖️</span> Mi Control de Peso</div>
+
+            <div class="stats-row">
+                <div class="stat-pill">
+                    <div class="lbl">Inicial</div>
+                    <div class="val">{{ (peso_inicial ~ ' kg') if peso_inicial is not none else '--' }}</div>
+                </div>
+                <div class="stat-pill">
+                    <div class="lbl">Actual</div>
+                    <div class="val">{{ (peso_actual ~ ' kg') if peso_actual is not none else '--' }}</div>
+                </div>
+                <div class="stat-pill">
+                    <div class="lbl">Cambio</div>
+                    <div class="val" style="color: {{ '#34d399' if (diferencia_peso is not none and diferencia_peso <= 0) else '#fbbf24' }};">
+                        {% if diferencia_peso is not none %}
+                            {{ ('+' ~ diferencia_peso ~ ' kg') if diferencia_peso > 0 else (diferencia_peso ~ ' kg') }}
+                        {% else %}
+                            --
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            {% if valores_peso|length > 0 %}
+            <div class="chart-wrap">
+                <canvas id="graficaPeso"></canvas>
+            </div>
+            {% endif %}
+
+            <form action="/mi_portal/peso" method="POST">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Peso actual (kg)</label>
+                        <input type="number" step="0.1" min="20" max="400" name="peso_kg" placeholder="Ej: 82.5" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Nota (opcional)</label>
+                        <input type="text" name="nota" maxlength="200" placeholder="Ej: Semana 4">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-red">Registrar Peso</button>
+            </form>
+
+            <div class="list-box">
+                {% if registros_peso %}
+                    {% for r in registros_peso %}
+                    <div class="list-item">
+                        <div>
+                            <div class="item-title">{{ r[1] }} kg</div>
+                            <div class="item-sub">{{ r[3] }}{% if r[2] %} · {{ r[2] }}{% endif %}</div>
+                        </div>
+                        <form action="/mi_portal/peso/borrar/{{ r[0] }}" method="POST" style="margin:0;">
+                            <button type="submit" class="btn-mini" title="Eliminar">🗑️</button>
+                        </form>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="empty-msg">Aún no registras tu peso. Agrega tu primera medición arriba.</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- COLUMNA DERECHA: METAS PERSONALES -->
+        <div class="card">
+            <div class="card-title"><span class="accent">🎯</span> Mis Metas Personales</div>
+
+            <form action="/mi_portal/meta" method="POST">
+                <div class="form-group">
+                    <label>¿Cuál es tu meta?</label>
+                    <input type="text" name="titulo" maxlength="120" placeholder="Ej: Bajar a 95 kg o entrenar 5 días/sem" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Peso objetivo (kg, opcional)</label>
+                        <input type="number" step="0.1" min="20" max="400" name="peso_objetivo" placeholder="Ej: 95.0">
+                    </div>
+                    <div class="form-group">
+                        <label>Fecha objetivo (opcional)</label>
+                        <input type="date" name="fecha_objetivo">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-red">Agregar Meta</button>
+            </form>
+
+            <div class="list-box">
+                {% if metas %}
+                    {% for m in metas %}
+                    <div class="list-item {% if m[4] %}done{% endif %}">
+                        <div>
+                            <div class="item-title">{{ m[1] }}</div>
+                            <div class="item-sub">
+                                {% if m[2] %}Objetivo: {{ m[2] }} kg{% endif %}
+                                {% if m[2] and m[3] %} · {% endif %}
+                                {% if m[3] %}Meta: {{ m[3] }}{% endif %}
+                                {% if not m[2] and not m[3] %}{{ 'Completada' if m[4] else 'En progreso' }}{% endif %}
+                            </div>
+                        </div>
+                        <div class="item-actions">
+                            <form action="/mi_portal/meta/{{ m[0] }}/toggle" method="POST" style="margin:0;">
+                                <button type="submit" class="btn-mini btn-mini-ok" title="Marcar completada">
+                                    {{ '↩️' if m[4] else '✅' }}
+                                </button>
+                            </form>
+                            <form action="/mi_portal/meta/{{ m[0] }}/borrar" method="POST" style="margin:0;">
+                                <button type="submit" class="btn-mini" title="Eliminar">🗑️</button>
+                            </form>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="empty-msg">Todavía no tienes metas registradas. ¡Define tu primer objetivo!</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if valores_peso|length > 0 %}
+<script>
+    const ctx = document.getElementById('graficaPeso').getContext('2d');
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: {{ fechas_peso | tojson }},
+            datasets: [{
+                label: 'Peso (kg)',
+                data: {{ valores_peso | tojson }},
+                borderColor: '#ff003c',
+                backgroundColor: 'rgba(255, 0, 60, 0.16)',
+                borderWidth: 2.5,
+                pointBackgroundColor: '#ffffff',
+                pointBorderColor: '#ff003c',
+                pointRadius: 4,
+                tension: 0.3,
+                fill: true
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false }
+            },
+            scales: {
+                x: {
+                    ticks: { color: '#a1a1aa', font: { size: 11 } },
+                    grid: { color: 'rgba(255,255,255,0.05)' }
+                },
+                y: {
+                    ticks: { color: '#a1a1aa', font: { size: 11 } },
+                    grid: { color: 'rgba(255,255,255,0.06)' }
+                }
+            }
+        }
+    });
+</script>
+{% endif %}
+{% endif %}
 
 {% with messages = get_flashed_messages(with_categories=true) %}
   {% if messages %}
@@ -229,8 +523,8 @@
       {% for category, message in messages %}
         if (typeof Swal !== 'undefined') {
             Swal.fire({
-                icon: 'error',
-                title: 'ERROR DE ACCESO',
+                icon: '{{ "success" if category == "success" else "error" }}',
+                title: '{{ "¡LISTO!" if category == "success" else "AVISO" }}',
                 text: '{{ message }}',
                 background: '#131318',
                 color: '#f4f4f5',

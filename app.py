@@ -54,6 +54,28 @@ def asegurar_estructura_bd():
                 metodo_pago VARCHAR(50) DEFAULT 'Efectivo'
             );
         """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS historial_peso (
+                id SERIAL PRIMARY KEY,
+                cliente_id INTEGER NOT NULL REFERENCES clientes(id) ON DELETE CASCADE,
+                peso_kg NUMERIC(5, 2) NOT NULL CHECK (peso_kg > 0 AND peso_kg < 500),
+                nota VARCHAR(200),
+                fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+        """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS metas_cliente (
+                id SERIAL PRIMARY KEY,
+                cliente_id INTEGER NOT NULL REFERENCES clientes(id) ON DELETE CASCADE,
+                titulo VARCHAR(120) NOT NULL,
+                peso_objetivo NUMERIC(5, 2) CHECK (peso_objetivo IS NULL OR (peso_objetivo > 0 AND peso_objetivo < 500)),
+                fecha_objetivo DATE,
+                completada BOOLEAN DEFAULT FALSE,
+                fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_historial_peso_cliente ON historial_peso(cliente_id, fecha_registro);")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_metas_cliente_id ON metas_cliente(cliente_id);")
         conexion.commit()
         cursor.close()
         conexion.close()
@@ -242,15 +264,15 @@ def login():
     if request.method == 'POST':
         credencial_1 = request.form['usuario_correo'].strip()
         credencial_2 = request.form['password'].strip()
-        
+
         if credencial_1 == ADMIN_USER and credencial_2 == ADMIN_PASS:
             session['admin_logged_in'] = True
             return redirect('/panel_admin')
-            
+
         conexion = obtener_conexion()
         cursor = conexion.cursor()
         consulta = """
-            SELECT nombre, apellido, tipo_membresia, password,
+            SELECT id, nombre, apellido, tipo_membresia, password,
             COALESCE(
                 (CASE 
                     WHEN UPPER(TRIM(tipo_membresia)) = 'MENSUAL' THEN fecha_registro + interval '1 month'
@@ -267,24 +289,25 @@ def login():
         cliente = cursor.fetchone()
         cursor.close()
         conexion.close()
-        
+
         if cliente:
-            password_guardada = cliente[3]
+            password_guardada = cliente[4]
             if not password_guardada:
                 flash('Tu cuenta aún no tiene contraseña. Ve a la pestaña "Registrarse" con tu código de acceso para crearla.', 'error')
             elif check_password_hash(password_guardada, credencial_2):
                 session['cliente_logged_in'] = True
+                session['cliente_id'] = cliente[0]
                 session['cliente_datos'] = {
-                    'nombre': f"{cliente[0]} {cliente[1]}",
-                    'membresia': cliente[2],
-                    'dias': cliente[4]
+                    'nombre': f"{cliente[1]} {cliente[2]}",
+                    'membresia': cliente[3],
+                    'dias': cliente[5]
                 }
                 return redirect('/mi_portal')
             else:
                 flash('Contraseña incorrecta. Verifica tus datos.', 'error')
         else:
             flash('Correo no encontrado o cuenta inactiva.', 'error')
-            
+
     return render_template('login.html')
 
 # --- ACTIVACIÓN / REGISTRO DE CONTRASEÑA DEL SOCIO ---
@@ -347,7 +370,7 @@ def index():
 
     conexion = obtener_conexion()
     cursor = conexion.cursor()
-    
+
     consulta_clientes = """
     SELECT id, nombre, apellido, email, telefono, COALESCE(TRIM(tipo_membresia), 'Mensual'),
         COALESCE(
@@ -367,7 +390,7 @@ def index():
     """
     cursor.execute(consulta_clientes, (filtro_estatus, f'%{busqueda}%', f'%{busqueda}%', f'%{busqueda}%'))
     clientes = cursor.fetchall()
-    
+
     consulta_stats = """
     WITH vigencias AS (
         SELECT 
@@ -453,7 +476,7 @@ def index():
         'ingresos_mes': float(row_finanzas[0]) if row_finanzas else 0.0,
         'ingresos_totales': float(row_finanzas[1]) if row_finanzas else 0.0
     }
-            
+
     cursor.close()
     conexion.close()
     return render_template('nuevo_dashboard.html', clientes=clientes, stats=stats, kpis=kpis, ultimos_pagos=ultimos_pagos)
@@ -604,7 +627,7 @@ def exportar_csv():
     clientes = cursor.fetchall()
     cursor.close()
     conexion.close()
-    
+
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(['ID', 'Nombre', 'Apellido', 'Email', 'Telefono', 'Plan', 'Estatus'])
@@ -677,13 +700,169 @@ def notificar_vencimientos():
 
     return redirect('/panel_admin')
 
-# --- RUTAS DEL PORTAL CLIENTE ---
+# --- RUTAS DEL PORTAL CLIENTE (MEMBRESÍA, PESO Y METAS) ---
 @app.route('/mi_portal')
 def mi_portal():
-    if 'cliente_logged_in' not in session:
+    if 'cliente_logged_in' not in session or 'cliente_id' not in session:
         return redirect('/')
+
+    cliente_id = session['cliente_id']
     datos = session.get('cliente_datos')
-    return render_template('portal_cliente.html', vista='dashboard', datos=datos)
+
+    conexion = obtener_conexion()
+    cursor = conexion.cursor()
+
+    # 1. Historial de peso (cronológico para la gráfica)
+    cursor.execute("""
+        SELECT id, peso_kg, COALESCE(nota, ''), TO_CHAR(fecha_registro, 'DD/MM/YYYY')
+        FROM historial_peso
+        WHERE cliente_id = %s
+        ORDER BY fecha_registro ASC, id ASC;
+    """, (cliente_id,))
+    registros_peso = cursor.fetchall()
+
+    fechas_peso = [r[3] for r in registros_peso]
+    valores_peso = [float(r[1]) for r in registros_peso]
+    peso_inicial = valores_peso[0] if valores_peso else None
+    peso_actual = valores_peso[-1] if valores_peso else None
+    diferencia_peso = round(peso_actual - peso_inicial, 2) if (peso_inicial is not None and peso_actual is not None) else None
+
+    # 2. Metas del socio
+    cursor.execute("""
+        SELECT id, titulo, peso_objetivo, TO_CHAR(fecha_objetivo, 'DD/MM/YYYY'), completada
+        FROM metas_cliente
+        WHERE cliente_id = %s
+        ORDER BY completada ASC, fecha_creacion DESC;
+    """, (cliente_id,))
+    metas = cursor.fetchall()
+
+    cursor.close()
+    conexion.close()
+
+    return render_template(
+        'portal_cliente.html',
+        vista='dashboard',
+        datos=datos,
+        registros_peso=registros_peso[::-1],
+        fechas_peso=fechas_peso,
+        valores_peso=valores_peso,
+        peso_inicial=peso_inicial,
+        peso_actual=peso_actual,
+        diferencia_peso=diferencia_peso,
+        metas=metas
+    )
+
+@app.route('/mi_portal/peso', methods=['POST'])
+def registrar_peso():
+    if 'cliente_logged_in' not in session or 'cliente_id' not in session:
+        return redirect('/')
+
+    try:
+        peso_kg = float(request.form.get('peso_kg', 0))
+        nota = request.form.get('nota', '').strip()[:200]
+
+        if peso_kg <= 0 or peso_kg >= 500:
+            flash('Ingresa un peso válido en kilogramos.', 'error')
+            return redirect('/mi_portal')
+
+        conexion = obtener_conexion()
+        cursor = conexion.cursor()
+        cursor.execute(
+            "INSERT INTO historial_peso (cliente_id, peso_kg, nota) VALUES (%s, %s, %s);",
+            (session['cliente_id'], peso_kg, nota or None)
+        )
+        conexion.commit()
+        cursor.close()
+        conexion.close()
+        flash('Peso registrado correctamente en tu bitácora.', 'success')
+    except Exception:
+        flash('No se pudo guardar el registro de peso.', 'error')
+
+    return redirect('/mi_portal')
+
+@app.route('/mi_portal/peso/borrar/<int:peso_id>', methods=['POST'])
+def borrar_peso(peso_id):
+    if 'cliente_logged_in' not in session or 'cliente_id' not in session:
+        return redirect('/')
+
+    conexion = obtener_conexion()
+    cursor = conexion.cursor()
+    cursor.execute(
+        "DELETE FROM historial_peso WHERE id = %s AND cliente_id = %s;",
+        (peso_id, session['cliente_id'])
+    )
+    conexion.commit()
+    cursor.close()
+    conexion.close()
+    flash('Registro de peso eliminado.', 'success')
+    return redirect('/mi_portal')
+
+@app.route('/mi_portal/meta', methods=['POST'])
+def agregar_meta():
+    if 'cliente_logged_in' not in session or 'cliente_id' not in session:
+        return redirect('/')
+
+    titulo = request.form.get('titulo', '').strip()[:120]
+    peso_obj_raw = request.form.get('peso_objetivo', '').strip()
+    fecha_obj = request.form.get('fecha_objetivo', '').strip() or None
+
+    if not titulo:
+        flash('Escribe una descripción para tu meta.', 'error')
+        return redirect('/mi_portal')
+
+    try:
+        peso_objetivo = float(peso_obj_raw) if peso_obj_raw else None
+        if peso_objetivo is not None and (peso_objetivo <= 0 or peso_objetivo >= 500):
+            flash('El peso objetivo debe ser un número válido.', 'error')
+            return redirect('/mi_portal')
+
+        conexion = obtener_conexion()
+        cursor = conexion.cursor()
+        cursor.execute(
+            "INSERT INTO metas_cliente (cliente_id, titulo, peso_objetivo, fecha_objetivo) VALUES (%s, %s, %s, %s);",
+            (session['cliente_id'], titulo, peso_objetivo, fecha_obj)
+        )
+        conexion.commit()
+        cursor.close()
+        conexion.close()
+        flash('Meta personal agregada con éxito.', 'success')
+    except Exception:
+        flash('No se pudo guardar la meta.', 'error')
+
+    return redirect('/mi_portal')
+
+@app.route('/mi_portal/meta/<int:meta_id>/toggle', methods=['POST'])
+def toggle_meta(meta_id):
+    if 'cliente_logged_in' not in session or 'cliente_id' not in session:
+        return redirect('/')
+
+    conexion = obtener_conexion()
+    cursor = conexion.cursor()
+    cursor.execute(
+        "UPDATE metas_cliente SET completada = NOT completada WHERE id = %s AND cliente_id = %s;",
+        (meta_id, session['cliente_id'])
+    )
+    conexion.commit()
+    cursor.close()
+    conexion.close()
+    return redirect('/mi_portal')
+
+@app.route('/mi_portal/meta/<int:meta_id>/borrar', methods=['POST'])
+def borrar_meta(meta_id):
+    if 'cliente_logged_in' not in session or 'cliente_id' not in session:
+        return redirect('/')
+
+    conexion = obtener_conexion()
+    cursor = conexion.cursor()
+    cursor.execute(
+        "DELETE FROM metas_cliente WHERE id = %s AND cliente_id = %s;",
+        (meta_id, session['cliente_id'])
+    )
+    conexion.commit()
+    cursor.close()
+    conexion.close()
+    flash('Meta eliminada.', 'success')
+    return redirect('/mi_portal')
 
 if __name__ == '__main__':
     port = int(os.environ.get("PORT", 5001))
