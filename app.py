@@ -8,15 +8,12 @@ import io
 import os
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY", "clave_secreta_world_gym")
+app.secret_key = os.environ.get("SECRET_KEY")
 
-DATABASE_URL = os.environ.get(
-    "DATABASE_URL",
-    "postgresql://neondb_owner:npg_cpbBGC6hKV8x@ep-twilight-unit-aejcmcmn-pooler.c-2.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
-)
+DATABASE_URL = os.environ.get("DATABASE_URL")
 
-ADMIN_USER = os.environ.get("ADMIN_USER", "admin")
-ADMIN_PASS = os.environ.get("ADMIN_PASS", "m1000")
+ADMIN_USER = os.environ.get("ADMIN_USER")
+ADMIN_PASS = os.environ.get("ADMIN_PASS")
 
 # --- CONFIGURACIÓN DE CORREO (API BREVO HTTPS - SIN BLOQUEO SMTP EN RENDER) ---
 CORREO_REMITENTE = os.environ.get("CORREO_REMITENTE", "worldgymmexicofz@gmail.com")
